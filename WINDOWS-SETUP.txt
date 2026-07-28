@@ -1,0 +1,156 @@
+vHack API Viewer — How to route the game to the proxy (Windows)
+======================================================
+
+IMPORTANT ORDER:
+  A. Start node server.js FIRST (so the real server IP is already resolved)
+  B. Then edit the hosts file
+  C. Then open the game
+
+--------------------------------------------------
+STEP 1 — Make sure the proxy is running
+--------------------------------------------------
+In the vhack-api-viewer folder:
+
+  node server.js
+
+You should see something like:
+  Proxy listen : 127.0.0.1:8182
+  Forward to   : x.x.x.x:8182   ← real server IP
+  Web UI       : http://127.0.0.1:8787
+
+Do not close this window.
+
+--------------------------------------------------
+STEP 2 — Edit the hosts file (requires Admin)
+--------------------------------------------------
+1. Press Start, type: Notepad
+2. Right-click Notepad → Run as administrator
+3. In Notepad: File → Open
+4. Open this file:
+
+   C:\Windows\System32\drivers\etc\hosts
+
+   (in the bottom-right corner, change "Text Documents" to "All Files")
+
+5. Add a new line at the very bottom:
+
+   127.0.0.1 vhack.cc
+
+6. File → Save
+
+This means: when the game calls vhack.cc, Windows sends it to your computer
+(where the Node proxy is running), instead of directly to the internet.
+
+--------------------------------------------------
+STEP 3 — Flush DNS
+--------------------------------------------------
+1. Open Command Prompt (normal mode is fine)
+2. Run:
+
+   ipconfig /flushdns
+
+--------------------------------------------------
+STEP 4 — Open the UI + game
+--------------------------------------------------
+1. Browser: http://127.0.0.1:8787
+2. Open vHack Revolutions
+3. Log in / play as usual (scan, network, etc.)
+4. C2S / S2C rows should appear in the UI
+
+Also check the node window: there should be a [status] connected log
+
+--------------------------------------------------
+STEP 5 — Finish analysis (REQUIRED)
+--------------------------------------------------
+1. Close the game
+2. Open hosts again as Admin
+3. DELETE this line: 127.0.0.1 vhack.cc
+4. Save
+5. ipconfig /flushdns
+6. You may stop node (Ctrl+C)
+
+If the hosts line is not removed, the game will keep trying localhost forever.
+
+--------------------------------------------------
+TROUBLESHOOTING
+--------------------------------------------------
+A) UI empty, no packets
+   - Make sure node is still running on port 8182
+   - Make sure hosts contains 127.0.0.1 vhack.cc
+   - Did you flush DNS?
+   - Restart the game AFTER saving hosts
+
+B) Game does not connect / connection lost
+   - node was not running before opening the game
+   - port 8182 is used by another app
+   - firewall is blocking Node
+   - target IP failed to resolve (see the Forward to log)
+
+C) hosts has no effect
+   - Notepad was not run as administrator (save failed)
+   - The game cached an old IP → restart the PC or flush DNS + restart the game
+   - The game does not use the vhack.cc hostname (uses a direct IP)
+     → use the Proxifier option below
+
+D) Loop / strange behavior after hosts
+   - Make sure you use the latest server.js version (resolve IP first)
+   - Or run manually:
+       node server.js --target 1.2.3.4
+     (replace 1.2.3.4 with the vhack.cc IP you got BEFORE editing hosts)
+
+How to check the IP BEFORE editing hosts (PowerShell):
+
+  Resolve-DnsName vhack.cc -Type A
+
+--------------------------------------------------
+OPTION B — Proxifier (if hosts fails)
+--------------------------------------------------
+1. Install Proxifier (Windows)
+2. Profile → Proxy Servers → Add:
+     Address: 127.0.0.1
+     Port: 8182
+     Protocol: HTTPS  (or a raw "Proxy server" option if available;
+     for pure TCP it is safer to use "Port Mapping" / a redirect rule,
+     depending on the Proxifier version)
+3. Create a rule: only the game exe (vhack_rev.exe / vHack) → to that proxy
+4. DO NOT edit hosts when using this method
+
+Note: Proxifier is more suitable for HTTP(S). Because vHack uses TCP on
+custom port 8182, the hosts method (+ IP resolving in the tool) is usually better.
+
+Similar free alternatives: ForceBindIP rarely fits; or use
+netsh portproxy if you are advanced.
+
+--------------------------------------------------
+ONE-SENTENCE SUMMARY
+--------------------------------------------------
+Start the proxy first → make Windows believe (hosts) that vhack.cc = your laptop
+→ the game connects to the proxy → the proxy forwards to the real server → the UI displays
+decrypted request/response data.
+
+
+--------------------------------------------------
+IMPORTANT: DO NOT LET THE PROXY CONNECT TO ITSELF
+--------------------------------------------------
+If the log shows:
+  remote: '127.0.0.1:8182'
+that is a LOOP. The proxy is forwarding to localhost, not the game server.
+
+Another sign: connection IDs jump to 100, 200, 600... and the game gets stuck.
+
+Fix:
+1) Ctrl+C to stop node
+2) DELETE hosts entry: 127.0.0.1 vhack.cc
+3) ipconfig /flushdns
+4) Find the real IP:
+     nslookup vhack.cc 8.8.8.8
+5) Run:
+     node server.js --target NSLOOKUP_RESULT_IP
+   Make sure the log says:
+     Forward to   : x.x.x.x:8182   << NOT 127.0.0.1
+6) Then add hosts again: 127.0.0.1 vhack.cc
+7) ipconfig /flushdns
+8) Open the game
+
+The new version resolves through public DNS (8.8.8.8) so hosts does not create a loop.
+It is still safest to use --target <REAL_IP>.

@@ -1,0 +1,14 @@
+{
+  "name": "vhack-api-viewer",
+  "version": "1.0.0",
+  "description": "Readable client↔server API packet viewer for vHack Revolutions",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "start:proxy": "node server.js --host 0.0.0.0 --port 8182 --ui 8787"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  }
+}

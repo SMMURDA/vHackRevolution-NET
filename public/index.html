@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>vHack API Viewer</title>
+<style>
+:root{
+  --bg:#0b0d11;--surface:#14171d;--raised:#1c2028;--hover:#252a35;
+  --text:#f0f1f3;--muted:#9aa0a8;--border:#2a2f38;
+  --accent:#5e9fe8;--green:#72bc8f;--orange:#de9255;--red:#e97366;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;background:var(--surface);border-bottom:1px solid var(--border);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.dot.on{background:var(--green);box-shadow:0 0 8px var(--green)}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input,select,button{background:var(--raised);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px 10px;font-size:13px}
+input{min-width:140px}button{cursor:pointer;font-weight:600}button:hover{background:var(--hover)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.danger{background:var(--red);border-color:var(--red);color:#fff}
+.meta{font-size:12px;color:var(--muted)}
+.hint{font-size:12px;color:var(--muted);padding:0 16px 10px}
+.layout{flex:1;display:grid;grid-template-columns:minmax(340px,1.05fr) minmax(340px,1fr);min-height:0}
+@media(max-width:900px){.layout{grid-template-columns:1fr;grid-template-rows:1fr 1fr}}
+.panel{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--border)}
+.panel:last-child{border-right:none}
+.panel-h{padding:10px 14px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--surface)}
+.panel-h h2{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
+.list{overflow:auto;flex:1}
+.row{display:grid;grid-template-columns:58px 48px minmax(0,1fr) 44px 34px;gap:6px;padding:10px 10px;border-bottom:1px solid var(--border);cursor:pointer;font-size:12px;align-items:center;position:relative}
+.row:hover{background:var(--raised)}.row.active{background:#1a2433;outline:1px solid rgba(94,159,232,.35)}
+.badge{font-size:10px;font-weight:800;padding:2px 6px;border-radius:4px;text-align:center}
+.b-c2s{background:rgba(94,159,232,.15);color:var(--accent)}
+.b-s2c{background:rgba(114,188,143,.15);color:var(--green)}
+.cmdwrap{min-width:0}
+.cmd{font-weight:700;font-family:ui-monospace,Menlo,Consolas,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sub{color:var(--muted);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
+.time{color:var(--muted);font-variant-numeric:tabular-nums}
+.more-btn{opacity:0;border:none;background:transparent;color:var(--muted);width:30px;height:30px;border-radius:8px;font-size:18px;line-height:1;padding:0;display:flex;align-items:center;justify-content:center}
+.row:hover .more-btn,.row.open .more-btn,.more-btn:focus{opacity:1;background:var(--hover);color:var(--text)}
+.menu{display:none;position:absolute;right:8px;top:36px;z-index:20;min-width:170px;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.45);padding:6px;}
+.row.open .menu{display:block}
+.menu button{display:block;width:100%;text-align:left;border:none;background:transparent;padding:8px 10px;border-radius:8px;font-size:12px;font-weight:600;color:var(--text)}
+.menu button:hover{background:var(--hover)}
+.detail{overflow:auto;flex:1;padding:14px}
+.empty{padding:40px 20px;text-align:center;color:var(--muted);line-height:1.5}
+.kv{display:grid;grid-template-columns:120px 1fr;gap:8px 12px;margin-bottom:14px;font-size:13px}
+.kv .k{color:var(--muted)}.kv .v{font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-word}
+pre{margin:0;background:#06080a;border:1px solid var(--border);border-radius:8px;padding:12px;font-size:12px;line-height:1.45;white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,Menlo,Consolas,monospace}
+.pair{display:grid;gap:12px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.card-h{padding:8px 12px;border-bottom:1px solid var(--border);font-size:12px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.stats{display:flex;gap:8px;flex-wrap:wrap}
+.stat{background:var(--raised);border:1px solid var(--border);border-radius:8px;padding:4px 8px;font-size:11px;color:var(--muted)}
+.stat b{color:var(--text)}
+.tag{display:inline-block;font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;background:rgba(94,159,232,.12);color:var(--accent);margin-right:4px}
+.tag.ok{background:rgba(114,188,143,.12);color:var(--green)}
+.tag.warn{background:rgba(222,146,85,.12);color:var(--orange)}
+.sec{margin-top:12px}.sec h4{margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
+.table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}
+.table th,.table td{border-bottom:1px solid var(--border);padding:6px 8px;text-align:left;vertical-align:top}
+.table th{color:var(--muted);font-size:10px;text-transform:uppercase}
+.toast{position:fixed;bottom:16px;right:16px;background:var(--raised);border:1px solid var(--border);border-left:4px solid var(--accent);padding:10px 14px;border-radius:8px;font-size:13px;transform:translateY(120%);transition:.2s;z-index:50}
+.toast.show{transform:translateY(0)}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="dot" id="liveDot"></div><span>vHack API Viewer</span></div>
+  <div class="toolbar">
+    <input id="q" placeholder="Search command / payload…" />
+    <select id="dir">
+      <option value="">All directions</option>
+      <option value="C2S">Request (C→S)</option>
+      <option value="S2C">Response (S→C)</option>
+    </select>
+    <input id="cmd" placeholder="Filter command" style="min-width:110px" />
+    <button id="btnPause">Pause</button>
+    <button id="btnClear" class="danger">Clear</button>
+    <button id="btnExportVisible">Export view</button>
+    <button id="btnExportAll" class="primary">Export session</button>
+  </div>
+  <div class="meta" id="health">connecting…</div>
+</header>
+<p class="hint">Clear starts a <b>new session</b> — exports only include packets from the active session. Hover over packet stream rows for the <b>⋯</b> menu (export single packet / pair).</p>
+<div class="layout">
+  <section class="panel">
+    <div class="panel-h">
+      <h2>Packet stream</h2>
+      <div class="stats">
+        <span class="stat">Session <b id="cntSession">1</b></span>
+        <span class="stat">Total <b id="cntAll">0</b></span>
+        <span class="stat">C2S <b id="cntC2S">0</b></span>
+        <span class="stat">S2C <b id="cntS2C">0</b></span>
+      </div>
+    </div>
+    <div class="list" id="list"><div class="empty">No packets yet.<br>Play the game and packets will appear here.</div></div>
+  </section>
+  <section class="panel">
+    <div class="panel-h"><h2>Details & pair</h2><span class="meta" id="selMeta">—</span></div>
+    <div class="detail" id="detail"><div class="empty">Select a row to view the JSON body, params, size, encryption, and request/response pair.</div></div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const state = {
+  packets: [],
+  selected: null,
+  paused: false,
+  es: null,
+  sessionId: 1,
+  openMenuSeq: null,
+};
+const $ = (id) => document.getElementById(id);
+
+function toast(msg){
+  const t=$('toast'); t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2200);
+}
+function fmtTime(ts){
+  return new Date(ts).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+function esc(s){
+  return String(s??'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function pretty(v){
+  try { return typeof v === 'string' ? v : JSON.stringify(v, null, 2); }
+  catch { return String(v); }
+}
+function filters(){
+  return {
+    q: $('q').value.trim().toLowerCase(),
+    dir: $('dir').value,
+    cmd: $('cmd').value.trim().toLowerCase(),
+  };
+}
+function match(p,f){
+  if(f.dir && p.direction !== f.dir) return false;
+  if(f.cmd && !String(p.command).toLowerCase().includes(f.cmd)) return false;
+  if(f.q){
+    const hay = [p.plain,p.command,p.summary,pretty(p.body||''),pretty(p.paramsParsed||'')].join(' ').toLowerCase();
+    if(!hay.includes(f.q)) return false;
+  }
+  return true;
+}
+function visiblePackets(){
+  const f = filters();
+  return state.packets.filter(p => p.sessionId === state.sessionId && match(p,f));
+}
+function updateCounts(){
+  const cur = state.packets.filter(p => p.sessionId === state.sessionId);
+  $('cntSession').textContent = state.sessionId;
+  $('cntAll').textContent = cur.length;
+  $('cntC2S').textContent = cur.filter(p=>p.direction==='C2S').length;
+  $('cntS2C').textContent = cur.filter(p=>p.direction==='S2C').length;
+}
+function closeMenus(){
+  state.openMenuSeq = null;
+  document.querySelectorAll('.row.open').forEach(r=>r.classList.remove('open'));
+}
+function renderList(){
+  const list = visiblePackets();
+  const el = $('list');
+  if(!list.length){
+    el.innerHTML = '<div class="empty">No packets in this session / filter.</div>';
+    return;
+  }
+  const rows = list.slice().reverse().slice(0,600);
+  el.innerHTML = rows.map(p => {
+    const sum = p.summary || (p.bodyType === 'object' ? 'JSON body' : (p.params||[]).join(' · '));
+    return `
+    <div class="row ${state.selected===p.seq?'active':''} ${state.openMenuSeq===p.seq?'open':''}" data-seq="${p.seq}">
+      <span class="time">${fmtTime(p.ts)}</span>
+      <span class="badge ${p.direction==='C2S'?'b-c2s':'b-s2c'}">${p.direction}</span>
+      <div class="cmdwrap">
+        <div class="cmd">:${esc(p.command)}:</div>
+        <div class="sub">${esc(sum || '')}</div>
+      </div>
+      <span class="time">#${p.seq}</span>
+      <button class="more-btn" type="button" data-more="${p.seq}" title="Menu">⋯</button>
+      <div class="menu" data-menu="${p.seq}">
+        <button type="button" data-act="export-one" data-seq="${p.seq}">Export this packet</button>
+        <button type="button" data-act="export-pair" data-seq="${p.seq}">Export + pair</button>
+        <button type="button" data-act="copy-plain" data-seq="${p.seq}">Copy plain text</button>
+        <button type="button" data-act="copy-json" data-seq="${p.seq}">Copy JSON details</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  el.querySelectorAll('.row').forEach(row => {
+    row.addEventListener('click', (e) => {
+      if(e.target.closest('[data-more]') || e.target.closest('.menu')) return;
+      state.selected = Number(row.dataset.seq);
+      closeMenus();
+      renderList(); renderDetail();
+    });
+  });
+  el.querySelectorAll('[data-more]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const seq = Number(btn.dataset.more);
+      state.openMenuSeq = state.openMenuSeq === seq ? null : seq;
+      renderList();
+    });
+  });
+  el.querySelectorAll('.menu button').forEach(btn => {
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const seq = Number(btn.dataset.seq);
+      const act = btn.dataset.act;
+      const p = state.packets.find(x => x.seq === seq);
+      if(!p) return;
+      if(act === 'export-one') await exportPackets([p], 'packet-'+seq);
+      if(act === 'export-pair') {
+        const pair = findPair(p);
+        await exportPackets(pair ? [p, pair].sort((a,b)=>a.seq-b.seq) : [p], 'pair-'+seq);
+      }
+      if(act === 'copy-plain') {
+        await navigator.clipboard.writeText(p.plain||'');
+        toast('Plain text copied');
+      }
+      if(act === 'copy-json') {
+        await navigator.clipboard.writeText(JSON.stringify(p,null,2));
+        toast('JSON details copied');
+      }
+      closeMenus(); renderList();
+    });
+  });
+}
+function findPair(p){
+  const cur = state.packets.filter(x => x.sessionId === state.sessionId);
+  const idx = cur.findIndex(x => x.seq === p.seq);
+  if(idx < 0) return null;
+  if(p.direction === 'C2S'){
+    for(let i=idx+1;i<Math.min(cur.length, idx+40);i++){
+      const n = cur[i];
+      if(n.direction==='S2C' && n.id===p.id) return n;
+    }
+  } else {
+    for(let i=idx-1;i>=Math.max(0, idx-40);i--){
+      const n = cur[i];
+      if(n.direction==='C2S' && n.id===p.id) return n;
+    }
+  }
+  return null;
+}
+function networkTable(body){
+  const ips = body && (body.networkIPs || body.ips);
+  if(!Array.isArray(ips) || !ips.length) return '';
+  const rows = ips.map(x => `<tr>
+    <td>${esc(x.ipaddress||x.ip||'')}</td>
+    <td>${esc(x.username||'')}</td>
+    <td>${esc(x.level??'')}</td>
+    <td>${esc(x.user_id??x.uid??'')}</td>
+    <td>${esc(x.done??'')}</td>
+  </tr>`).join('');
+  return `<div class="sec"><h4>Network IPs (${ips.length})</h4>
+    <table class="table"><thead><tr><th>IP</th><th>User</th><th>Lv</th><th>UID</th><th>Done</th></tr></thead>
+    <tbody>${rows}</tbody></table></div>`;
+}
+function block(title, p){
+  if(!p) return `<div class="card"><div class="card-h">${title}</div><div class="empty">No nearby pair found.</div></div>`;
+  const sizes = p.sizes || {};
+  const enc = p.encrypted ? '<span class="tag warn">AES</span>' : '<span class="tag ok">PLAIN</span>';
+  const lat = p.latencyMs!=null ? `<span class="tag">Δ ${p.latencyMs}ms</span>` : '';
+  return `<div class="card">
+    <div class="card-h"><span>${title} · ${p.direction}</span>
+      <span>#${p.seq} · ${fmtTime(p.ts)} ${enc} ${lat}</span></div>
+    <div style="padding:12px">
+      <div class="kv">
+        <div class="k">Command</div><div class="v">:${esc(p.command)}:</div>
+        <div class="k">Summary</div><div class="v">${esc(p.summary||'—')}</div>
+        <div class="k">Conn / session</div><div class="v">#${p.id} / s${p.sessionId ?? state.sessionId}</div>
+        <div class="k">Client → server</div><div class="v">${esc(p.client||'')} → ${esc(p.server||'')}</div>
+        <div class="k">Time</div><div class="v">${esc(p.tsIso||new Date(p.ts).toISOString())}</div>
+        <div class="k">Sizes</div><div class="v">wire ${sizes.wireBytes??'?'} B · plain ${sizes.plainBytes??'?'} B · params ${sizes.paramCount?? (p.params||[]).length}</div>
+        <div class="k">Body type</div><div class="v">${esc(p.bodyType||'—')}</div>
+      </div>
+      ${networkTable(p.body)}
+      <div class="sec"><h4>Plain text</h4><pre>${esc(p.plain)}</pre></div>
+      <div class="sec"><h4>Body (parsed JSON)</h4><pre>${esc(p.body!=null ? pretty(p.body) : '(no JSON object)')}</pre></div>
+      <div class="sec"><h4>Params raw / parsed</h4><pre>${esc(pretty({params:p.params||[], paramsParsed:p.paramsParsed||[]}))}</pre></div>
+      <div class="sec"><h4>Wire / encryption</h4><pre>${esc(pretty({
+        encrypted: !!p.encrypted,
+        envelope: p.envelope || null,
+        rawWire: p.rawWire || p.encryptedPreview || null,
+        hex: p.hex || null,
+      }))}</pre></div>
+    </div>
+  </div>`;
+}
+function renderDetail(){
+  const p = state.packets.find(x => x.seq === state.selected && x.sessionId === state.sessionId);
+  const box = $('detail');
+  if(!p){
+    box.innerHTML = '<div class="empty">Select a row on the left.</div>';
+    $('selMeta').textContent = '—';
+    return;
+  }
+  const pair = findPair(p);
+  $('selMeta').textContent = `${p.direction} :${p.command}:`;
+  if(p.direction==='C2S'){
+    box.innerHTML = `<div class="pair">${block('REQUEST (Client → Server)', p)}${block('NEAREST RESPONSE (Server → Client)', pair)}</div>`;
+  } else {
+    box.innerHTML = `<div class="pair">${block('NEAREST REQUEST (Client → Server)', pair)}${block('RESPONSE (Server → Client)', p)}</div>`;
+  }
+}
+function addPacket(p){
+  if(state.paused) return;
+  // ignore packets from older sessions if any
+  if(p.sessionId != null && p.sessionId !== state.sessionId) {
+    // if server session advanced, sync
+    if(p.sessionId > state.sessionId){
+      state.sessionId = p.sessionId;
+      state.packets = [];
+    } else return;
+  }
+  if(p.sessionId == null) p.sessionId = state.sessionId;
+  state.packets.push(p);
+  // keep only current session in UI memory
+  state.packets = state.packets.filter(x => x.sessionId === state.sessionId);
+  if(state.packets.length > 5000) state.packets = state.packets.slice(-5000);
+  updateCounts(); renderList();
+  if(state.selected==null){ state.selected=p.seq; renderDetail(); }
+}
+
+async function downloadJson(obj, filename){
+  const blob = new Blob([JSON.stringify(obj, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  const url = URL.createObjectURL(blob);
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+async function exportPackets(list, label){
+  // Hard filter: only current session
+  const safe = (list||[]).filter(p => p && p.sessionId === state.sessionId);
+  const stamp = new Date().toISOString().replace(/[:.]/g,'-');
+  const payload = {
+    meta: {
+      sessionId: state.sessionId,
+      exportedAtIso: new Date().toISOString(),
+      count: safe.length,
+      label,
+      note: 'Only packets from the active session since the last Clear are included.',
+    },
+    packets: safe,
+  };
+  await downloadJson(payload, `vhack-${label}-s${state.sessionId}-${stamp}.json`);
+  toast(`Exported ${safe.length} packets`);
+}
+
+async function loadHealth(){
+  try{
+    const r = await fetch('/api/health', {cache:'no-store'});
+    const j = await r.json();
+    if(j.sessionId && j.sessionId !== state.sessionId){
+      // server cleared / restarted session
+      state.sessionId = j.sessionId;
+      state.packets = [];
+      state.selected = null;
+      updateCounts(); renderList(); renderDetail();
+    }
+    $('health').textContent = `s${j.sessionId} · proxy ${j.proxy.host}:${j.proxy.port} → ${j.proxy.target} · ${j.packets} pkt`;
+    $('liveDot').classList.add('on');
+  }catch{
+    $('health').textContent = 'UI offline / server not running';
+    $('liveDot').classList.remove('on');
+  }
+}
+async function loadHistory(){
+  const r = await fetch('/api/packets?limit=2000', {cache:'no-store'});
+  const j = await r.json();
+  if(j.sessionId) state.sessionId = j.sessionId;
+  state.packets = (j.packets || []).filter(p => p.sessionId === state.sessionId);
+  updateCounts(); renderList();
+}
+function connectStream(){
+  if(state.es) state.es.close();
+  const es = new EventSource('/api/stream');
+  state.es = es;
+  es.onmessage = (ev) => {
+    try{
+      const msg = JSON.parse(ev.data);
+      if(msg.type==='packet') addPacket(msg.data);
+      if(msg.type==='cleared'){
+        state.sessionId = msg.data?.sessionId || (state.sessionId+1);
+        state.packets = [];
+        state.selected = null;
+        updateCounts(); renderList(); renderDetail();
+        toast('Session cleared');
+      }
+      if(msg.type==='hello' && msg.data?.sessionId){
+        state.sessionId = msg.data.sessionId;
+      }
+      if(msg.type==='status') loadHealth();
+    }catch{}
+  };
+  es.onerror = () => { $('liveDot').classList.remove('on'); };
+  es.onopen = () => { $('liveDot').classList.add('on'); loadHealth(); };
+}
+
+$('q').oninput = () => { renderList(); };
+$('dir').onchange = () => { renderList(); };
+$('cmd').oninput = () => { renderList(); };
+$('btnPause').onclick = () => {
+  state.paused = !state.paused;
+  $('btnPause').textContent = state.paused ? 'Resume' : 'Pause';
+};
+$('btnClear').onclick = async () => {
+  const r = await fetch('/api/clear', { method:'POST', cache:'no-store' });
+  const j = await r.json();
+  state.sessionId = j.sessionId || state.sessionId + 1;
+  state.packets = [];
+  state.selected = null;
+  updateCounts(); renderList(); renderDetail();
+  toast('Clear OK · session '+state.sessionId);
+  loadHealth();
+};
+$('btnExportAll').onclick = async () => {
+  const cur = state.packets.filter(p => p.sessionId === state.sessionId);
+  await exportPackets(cur, 'session');
+};
+$('btnExportVisible').onclick = async () => {
+  await exportPackets(visiblePackets(), 'filtered');
+};
+document.addEventListener('click', (e) => {
+  if(!e.target.closest('.row')) closeMenus();
+});
+
+loadHealth(); loadHistory(); connectStream();
+setInterval(loadHealth, 5000);
+</script>
+</body>
+</html>
