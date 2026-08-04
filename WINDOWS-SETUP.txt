@@ -1,6 +1,49 @@
 vHack API Viewer — How to route the game to the proxy (Windows)
 ======================================================
 
+!!! READ FIRST — THE NC MINER "CONNECTION LOST" FIX !!!
+--------------------------------------------------
+The game does NOT use only port 8182. Confirmed ports:
+
+   164.132.200.34:8182   main protocol (login, network, scan, exploit, chat)
+   164.132.200.34:6060   NC MINER
+
+The hosts line "127.0.0.1 vhack.cc" hijacks EVERY port of that hostname.
+If you only proxy 8182, the miner is sent to 127.0.0.1:6060 where nothing
+is listening -> "connection lost".
+
+CORRECT COMMAND (use this one):
+
+   node server.js --target 164.132.200.34 --ports 6060
+
+
+!!! NC MINER TRAFFIC IS TLS-ENCRYPTED !!!
+--------------------------------------------------
+Port 6060 is NOT the plain AES line protocol. It is real TLS 1.3
+(ClientHello with SNI "vhack.cc"). The game AES key cannot decrypt it,
+because TLS session keys are ephemeral and never sent on the wire.
+
+To read it, the proxy must terminate TLS with its own certificate:
+
+   1) node gen-ca.js
+   2) Administrator CMD:
+        certutil -addstore -f Root ca\rootCA.crt
+   3) node server.js --target 164.132.200.34 --ports 6060 --tls-ports 6060
+
+Packets then appear in the UI decrypted, marked tls=true.
+
+Remove the CA when finished:
+   certutil -delstore Root "vHack Sniffer Root CA"
+
+If the log repeats "TLS client error ... certificate", the game uses
+certificate pinning and cannot be intercepted without patching the client.
+
+To discover ports yourself on a future game update:
+
+   powershell -ExecutionPolicy Bypass -File conn-watch.ps1
+   node port-probe.js --target 164.132.200.34
+
+
 IMPORTANT ORDER:
   A. Start node server.js FIRST (so the real server IP is already resolved)
   B. Then edit the hosts file

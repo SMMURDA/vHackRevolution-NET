@@ -5,6 +5,8 @@ A local tool for **viewing vHack Revolutions API requests & responses** in a rea
 Not a bot. Not a cheat. Only an **observer proxy** (like Wireshark, but already decrypted with a clean UI).
 
 
+![vHack API Viewer screenshot](screenshot/api/vHack.png)
+
 ## What is displayed
 
 | Direction | Meaning |
